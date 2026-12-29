@@ -1,0 +1,1 @@
+{"bank_columns":{"balance":"账户余额","ref":"交易流水号"},"columns":{"amount":"净额","counterparty":"往来单位","date":"业务日期","summary":"业务说明"},"ledger_columns":{"invoice":"发票号码","ref":"凭证字号"},"mask":true,"tolerance":"0.05","window":5}
