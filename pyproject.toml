@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "excel-reconcile"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local-only Excel/CSV reconciliation for bank statements and ledgers. 本地运行的银行流水与账本对账工具。"
 readme = "README.md"
 requires-python = ">=3.10"

@@ -1,5 +1,9 @@
 # excel-reconcile · 本地 Excel 对账工具
 
+[![CI](https://github.com/ggd180792-a11y/excel-reconcile/actions/workflows/ci.yml/badge.svg)](https://github.com/ggd180792-a11y/excel-reconcile/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-%3E%3D3.10-blue.svg)](pyproject.toml)
+
 银行流水和账本对不上？这个工具在本机把两张表逐笔勾对：哪些对上了、哪些没对上、哪些疑似重复、哪笔流水拆成了几张发票，一份报告说清。
 
 ## 🔒 先说隐私（财务数据不是小事）
@@ -57,13 +61,15 @@ excel-reconcile --gui        # 图形界面
 | `--no-report-names` | 报告不含对方名称和输入文件名，只留 SHA-256 |
 | `--no-groups` / `--max-group N` | 关闭/限制一对多合并拆分匹配（默认开，一组最多 4 笔） |
 | `--config 文件.json` | 自定义列名映射与默认参数（见 `examples/config.example.json`） |
+| `--sheet 名称` / `--bank-sheet` / `--ledger-sheet` | xlsx 多工作表时选表（`#2` = 第 2 个表） |
+| `--header-row N` / `--bank-header-row` / `--ledger-header-row` | 手动指定表头行（标题行很多时用） |
 
-先拿合成样例试一下（无真实数据）：
+先拿合成样例试一下（仓库自带，无真实数据）：
 
 ```bash
-python examples/make_sample_data.py /tmp/sample
-excel-reconcile /tmp/sample/bank.xlsx /tmp/sample/ledger.csv \
-    --tolerance 0.05 --mask -o /tmp/sample/报告.xlsx
+excel-reconcile examples/bank_sample.xlsx examples/ledger_sample.xlsx \
+    --tolerance 0.05 --mask -o /tmp/报告.xlsx
+# 样例也可重新生成：python examples/make_sample_data.py /tmp/sample
 # 预期：精确8 窗口2 容差1 合并拆分1组 银行未匹配3 账本未匹配2
 #       疑似重复2 重复凭证2 余额不连续0
 ```
@@ -102,7 +108,9 @@ CSV 支持 UTF-8 和 GB18030 编码。
 6. 一对一勾对，同一笔不会被重复匹配；每笔匹配都带说明列，方便人工复核。
 7. 额外检查：同日同额同摘要疑似重复、凭证/发票号重复、余额不连续（导出漏行/重行常见信号）。
 
-> 截图占位：发布前补图形界面与报告样例截图（用合成数据生成，不用真实数据）。
+![演示报告（合成数据，已脱敏）](docs/demo-report.png)
+
+*上图由合成样例实际跑出的报告渲染（`docs/make_demo_image.py` 可复现），不是界面示意图。*
 
 ## 路线图
 
@@ -111,8 +119,9 @@ CSV 支持 UTF-8 和 GB18030 编码。
 - [ ] 多币种与汇率列
 - [ ] macOS/Linux 单文件包
 
-欢迎提 Issue 和 PR，尤其是识别不了的银行导出格式
-（只贴**表头行**并脱敏，不要贴数据行）。
+欢迎提 Issue 和 PR，见 [CONTRIBUTING.md](CONTRIBUTING.md)
+（只贴**表头行**并脱敏，不要贴数据行，更不要上传真实财务数据）。
+版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## License
 
