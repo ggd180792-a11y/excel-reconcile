@@ -193,7 +193,8 @@ def test_report_mask_and_audit(tmp_path):
     audit = {r[0]: r[1] for r in wb["审计信息 Audit"].iter_rows(values_only=True)}
     assert audit["银行流水 SHA-256"] == "abc123"
     assert "银行流水文件名" not in audit          # dropped with no_names
-    assert "0.2.0" in str(audit["工具"])
+    from excel_reconcile import __version__
+    assert __version__ in str(audit["工具"])
     for sheet in ("汇总 Summary", "合并拆分匹配", "重复凭证发票", "余额检查"):
         assert sheet in wb.sheetnames
 
