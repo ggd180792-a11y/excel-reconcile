@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "excel-reconcile"
+version = "0.2.0"
+description = "Local-only Excel/CSV reconciliation for bank statements and ledgers. 本地运行的银行流水与账本对账工具。"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["openpyxl>=3.1"]
+
+[project.scripts]
+excel-reconcile = "excel_reconcile.cli:main"
+excel-reconcile-gui = "excel_reconcile.gui:launch"
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
