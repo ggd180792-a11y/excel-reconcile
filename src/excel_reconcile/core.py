@@ -188,13 +188,38 @@ def load_config(path: str | Path) -> dict:
     return cfg
 
 
-def _rows_from_xlsx(path: Path) -> list[list]:
+def _rows_from_xlsx(path: Path, sheet: str | int | None = None) -> list[list]:
+    """Rows from one worksheet.
+
+    `sheet` is a worksheet name, or "#2" / 2 for the 2nd sheet
+    (1-based). None = the active sheet (previous behaviour).
+    """
     from openpyxl import load_workbook
     wb = load_workbook(path, read_only=True, data_only=True)
-    ws = wb.active
-    rows = [list(r) for r in ws.iter_rows(values_only=True)]
-    wb.close()
-    return rows
+    try:
+        if sheet is None:
+            ws = wb.active
+        else:
+            index = None
+            if isinstance(sheet, int):
+                index = sheet
+            elif isinstance(sheet, str) and sheet.startswith("#") and sheet[1:].isdigit():
+                index = int(sheet[1:])
+            if index is not None:
+                if not 1 <= index <= len(wb.sheetnames):
+                    raise ValueError(
+                        f"{path.name}: sheet #{index} does not exist "
+                        f"(workbook has {len(wb.sheetnames)} sheet(s))")
+                ws = wb.worksheets[index - 1]
+            elif sheet in wb.sheetnames:
+                ws = wb[sheet]
+            else:
+                raise ValueError(
+                    f"{path.name}: no worksheet named {sheet!r}; "
+                    f"available: {', '.join(wb.sheetnames)}")
+        return [list(r) for r in ws.iter_rows(values_only=True)]
+    finally:
+        wb.close()
 
 
 def _rows_from_csv(path: Path) -> list[list]:
@@ -214,7 +239,9 @@ def _rows_from_csv(path: Path) -> list[list]:
 
 
 def read_entries(path: str | Path,
-                 column_map: dict[str, str | list[str]] | None = None) -> list[Entry]:
+                 column_map: dict[str, str | list[str]] | None = None,
+                 sheet: str | int | None = None,
+                 header_row: int | None = None) -> list[Entry]:
     """Read an .xlsx/.csv sheet into normalised entries.
 
     The header row is auto-detected: the first row (within 10) that
@@ -222,11 +249,15 @@ def read_entries(path: str | Path,
     Bank exports often carry title/account rows above the real header.
     `column_map` (field -> header name(s)) overrides auto-detection,
     for exports whose headers we do not know yet.
+    `sheet` picks a worksheet by name or "#2" (xlsx only; ignored for
+    CSV). `header_row` (1-based) forces that row as the header instead
+    of auto-detection, for exports with >10 title rows or look-alike
+    rows above the real header.
     """
     path = Path(path)
     suffix = path.suffix.lower()
     if suffix in (".xlsx", ".xlsm"):
-        rows = _rows_from_xlsx(path)
+        rows = _rows_from_xlsx(path, sheet=sheet)
     elif suffix in (".csv", ".tsv", ".txt"):
         rows = _rows_from_csv(path)
     else:
@@ -234,7 +265,22 @@ def read_entries(path: str | Path,
 
     header_idx = None
     columns: dict[str, int] = {}
-    for i, row in enumerate(rows[:10]):
+    if header_row is not None:
+        if header_row < 1 or header_row > len(rows):
+            raise ValueError(
+                f"{path.name}: --header-row {header_row} is out of range "
+                f"(file has {len(rows)} rows)")
+        i = header_row - 1
+        cols = _detect_columns(
+            [c if c is not None else "" for c in rows[i]], column_map)
+        if "date" in cols and ("amount" in cols or "debit" in cols or "credit" in cols):
+            header_idx, columns = i, cols
+        else:
+            raise ValueError(
+                f"{path.name}: row {header_row} has no recognisable date + "
+                "amount columns. Check the row number, or use --config to "
+                "map your column names.")
+    for i, row in enumerate(rows[:10]) if header_idx is None else []:
         cols = _detect_columns([c if c is not None else "" for c in row], column_map)
         if "date" in cols and ("amount" in cols or "debit" in cols or "credit" in cols):
             header_idx, columns = i, cols

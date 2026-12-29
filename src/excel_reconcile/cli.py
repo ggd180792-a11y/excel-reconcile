@@ -43,6 +43,12 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--max-group", type=int, default=4,
                    help="合并/拆分一组最多几笔 (default: 4)")
     p.add_argument("--config", help="JSON 配置文件：自定义列名映射与默认参数")
+    p.add_argument("--sheet", help="xlsx 工作表名，或 #2 表示第2个表（两个文件都用）")
+    p.add_argument("--bank-sheet", help="只给银行流水选工作表（覆盖 --sheet）")
+    p.add_argument("--ledger-sheet", help="只给账本选工作表（覆盖 --sheet）")
+    p.add_argument("--header-row", type=int, help="表头在第几行（1起，两个文件都用，跳过自动识别）")
+    p.add_argument("--bank-header-row", type=int, help="银行流水表头行（覆盖 --header-row）")
+    p.add_argument("--ledger-header-row", type=int, help="账本表头行（覆盖 --header-row）")
     p.add_argument("--gui", action="store_true", help="打开图形界面")
     p.add_argument("--version", action="version", version=f"excel-reconcile {__version__}")
     return p
@@ -50,13 +56,17 @@ def _parser() -> argparse.ArgumentParser:
 
 def run(bank_path, ledger_path, output="对账报告.xlsx", window=3,
         tolerance=Decimal("0"), mask=False, no_names=False,
-        group_matching=True, max_group=4, config: dict | None = None):
+        group_matching=True, max_group=4, config: dict | None = None,
+        bank_sheet=None, ledger_sheet=None,
+        bank_header_row=None, ledger_header_row=None):
     """Shared by CLI and GUI. Returns (result, bank, ledger, out_path)."""
     cfg = config or {}
     bank_map = {**cfg.get("columns", {}), **cfg.get("bank_columns", {})} or None
     ledger_map = {**cfg.get("columns", {}), **cfg.get("ledger_columns", {})} or None
-    bank = read_entries(bank_path, column_map=bank_map)
-    ledger = read_entries(ledger_path, column_map=ledger_map)
+    bank = read_entries(bank_path, column_map=bank_map, sheet=bank_sheet,
+                        header_row=bank_header_row)
+    ledger = read_entries(ledger_path, column_map=ledger_map, sheet=ledger_sheet,
+                          header_row=ledger_header_row)
     result = reconcile(bank, ledger, window_days=window, tolerance=tolerance,
                        group_matching=group_matching, max_group=max_group)
     audit = {
@@ -65,7 +75,10 @@ def run(bank_path, ledger_path, output="对账报告.xlsx", window=3,
         "账本文件名": Path(ledger_path).name,
         "账本 SHA-256": sha256_file(ledger_path),
         "参数": f"window={window} tolerance={tolerance} "
-                f"groups={'on' if group_matching else 'off'} max_group={max_group}",
+                f"groups={'on' if group_matching else 'off'} max_group={max_group} "
+                f"bank_sheet={bank_sheet or 'active'} ledger_sheet={ledger_sheet or 'active'} "
+                f"bank_header_row={bank_header_row or 'auto'} "
+                f"ledger_header_row={ledger_header_row or 'auto'}",
     }
     out = write_report(result, output, mask=mask, no_names=no_names, audit=audit)
     return result, bank, ledger, out
@@ -107,7 +120,11 @@ def main(argv: list[str] | None = None) -> int:
             args.bank, args.ledger, output=args.output, window=window,
             tolerance=tolerance, mask=mask, no_names=no_names,
             group_matching=not args.no_groups, max_group=args.max_group,
-            config=config)
+            config=config,
+            bank_sheet=args.bank_sheet or args.sheet or config.get("bank_sheet") or config.get("sheet"),
+            ledger_sheet=args.ledger_sheet or args.sheet or config.get("ledger_sheet") or config.get("sheet"),
+            bank_header_row=args.bank_header_row or args.header_row or config.get("bank_header_row") or config.get("header_row"),
+            ledger_header_row=args.ledger_header_row or args.header_row or config.get("ledger_header_row") or config.get("header_row"))
     except (ValueError, FileNotFoundError) as exc:
         print(f"错误: {exc}", file=sys.stderr)
         return 2
