@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Test (includes the no-network source-scan privacy test)
+        run: pytest -q
+      - name: Smoke-test the synthetic example
+        run: |
+          excel-reconcile examples/bank_sample.xlsx examples/ledger_sample.xlsx \
+            --tolerance 0.05 --mask -o /tmp/report.xlsx
+          test -s /tmp/report.xlsx
